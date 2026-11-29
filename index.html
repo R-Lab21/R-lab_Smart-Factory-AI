@@ -2620,19 +2620,29 @@ html.dark .icon-btn:hover{background:rgba(198,154,69,.12);}
           }
         }
 
+        // Jika status gerak flap servo selesai (sort_servo_*_done), perbarui status proses perantara
+        const isServoMotionDone = (ev.stage && (ev.stage.includes('sort_servo_') || ev.stage.includes('SERVO_DONE')));
+        if (isServoMotionDone) {
+          const manVerif = $('man-verif-pill');
+          if (manVerif && state.excelLogs && state.excelLogs.length > 0) {
+            const lastLog = state.excelLogs[state.excelLogs.length - 1];
+            if (lastLog && !lastLog.verified && !String(lastLog.mode || '').toLowerCase().includes('arm')) {
+              manVerif.innerText = `PROSES: FLAP SERVO MENGARAHKAN (MENUNGGU SENSOR BIN ${lastLog.warna.toUpperCase()})`;
+              manVerif.className = 'pill yellow font-bold';
+            }
+          }
+        }
+
         // Verifikasi fisik dan penambahan nilai transaksi
-        if (ev.type === 'sort_completed' || (ev.type === 'sensor_telemetry' && ev.detected)) {
+        // PENTING: Baik Mode ARM maupun Mode SERVO, barang HANYA terverifikasi fisik jika sensor warna di bin (merah, kuning, biru) mendeteksi objek!
+        // Sinyal selesai gerak flap servo atau motor arm hanyalah tahapan perantara mekanik, BUKAN bukti barang telah masuk ke wadah fisik.
+        if (ev.type === 'sensor_telemetry' && ev.detected) {
           if (state.excelLogs && state.excelLogs.length > 0) {
             const lastLog = state.excelLogs[state.excelLogs.length - 1];
             if (lastLog && !lastLog.verified) {
-              const isArmMode = String(lastLog.mode || '').toLowerCase().includes('arm');
               const matchesColor = ['merah', 'kuning', 'biru'].includes(confirmedColor) && lastLog.warna && lastLog.warna.toLowerCase() === confirmedColor;
-              const isSortCompletedForServo = !isArmMode && ev.type === 'sort_completed' && (!ev.color || ev.color === lastLog.warna.toLowerCase());
 
-              // Syarat verifikasi:
-              // - Mode ARM: HARUS sensor warna (merah, kuning, biru) di bin yang mendeteksi objek, BUKAN sensor arm!
-              // - Mode SERVO: Sensor warna di bin ATAU status selesai flap servo
-              if (matchesColor || isSortCompletedForServo) {
+              if (matchesColor) {
                 lastLog.verified = true;
                 lastLog.sensorVerified = true;
                 lastLog.status = 'Berhasil (Terverifikasi)';

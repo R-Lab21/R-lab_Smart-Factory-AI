@@ -458,16 +458,19 @@ test('VERNOVA — ESP32 Dual Connection & Multi-Device Verification', async (t) 
     assert.equal(espBle.getSensorState().sensors.arm, true);
   });
 
-  // 18. Verifikasi sendSortingCommand dengan Konfirmasi Sensor/Done
-  await t.test('18. sendSortingCommand terverifikasi fisik saat sensor atau status selesai diterima', async () => {
+  // 18. Verifikasi sendSortingCommand Mode Servo: Konfirmasi Sensor Bin Fisik
+  await t.test('18. sendSortingCommand mode servo: terverifikasi fisik saat sensor bin warna mendeteksi objek', async () => {
     const espBle = new ESP32BLEAdapter({ simulationMode: false });
     // Mock write BLE
     espBle._writeBLECommand = async () => true;
 
-    // Simulasikan kedatangan pesan status selesai dari Arduino setelah 50ms
+    // Simulasikan pergerakan flap servo selesai (40ms), lalu objek tiba di sensor bin kuning (70ms)
     setTimeout(() => {
       espBle.receiveMockData('STATUS mode=servo motor=on message=sort_servo_kuning_done\n');
-    }, 50);
+      setTimeout(() => {
+        espBle.receiveMockData('SENSOR:kuning\n');
+      }, 30);
+    }, 40);
 
     const res = await espBle.sendSortingCommand({ color: 'kuning', mode: 'Servo' });
     assert.equal(res.ok, true);
@@ -477,8 +480,8 @@ test('VERNOVA — ESP32 Dual Connection & Multi-Device Verification', async (t) 
     assert.equal(res.color, 'kuning');
   });
 
-  // 19. Verifikasi sortir Merah Servo berhasil terverifikasi fisik
-  await t.test('19. Sortir Merah Servo terverifikasi fisik dengan respons sort_servo_merah_done', async () => {
+  // 19. Verifikasi sortir Merah Servo berhasil terverifikasi fisik via sensor bin merah
+  await t.test('19. Sortir Merah Servo terverifikasi fisik dengan sensor bin merah', async () => {
     const espBle = new ESP32BLEAdapter({ simulationMode: false });
     let writtenCommand = null;
     espBle._writeBLECommand = async (cmd) => {
@@ -486,10 +489,13 @@ test('VERNOVA — ESP32 Dual Connection & Multi-Device Verification', async (t) 
       return true;
     };
 
-    // Firmware Arduino mengeksekusi delay 3000ms untuk merah servo lalu mengirim sort_servo_merah_done
+    // Firmware Arduino mengeksekusi flap merah servo lalu objek tiba di sensor bin merah
     setTimeout(() => {
       espBle.receiveMockData('STATUS mode=servo motor=on message=sort_servo_merah_done\n');
-    }, 80);
+      setTimeout(() => {
+        espBle.receiveMockData('SENSOR:merah\n');
+      }, 30);
+    }, 50);
 
     const res = await espBle.sendSortingCommand({ color: 'merah', mode: 'Servo' });
     assert.equal(writtenCommand, 'merah servo');
@@ -660,6 +666,23 @@ test('VERNOVA — ESP32 Dual Connection & Multi-Device Verification', async (t) 
     assert.equal(res.verified, true);
     assert.equal(res.mode, 'Arm');
     assert.equal(res.color, 'merah');
+  });
+
+  // 24. Proteksi Verifikasi Prematur Mode Servo: Status Selesai Gerak Motor Bukan Bukti Selesai
+  await t.test('24. Mode Servo: Menolak verifikasi fisik prematur jika hanya status gerak servo tanpa sensor bin fisik', async () => {
+    const espBle = new ESP32BLEAdapter({ simulationMode: false });
+    espBle._writeBLECommand = async () => true;
+
+    // Hanya kirim status gerak flap servo selesai, objek belum tiba di sensor bin
+    setTimeout(() => {
+      espBle.receiveMockData('STATUS mode=servo motor=on message=sort_servo_biru_done\n');
+    }, 20);
+
+    const res = await espBle.sendSortingCommand({ color: 'biru', mode: 'Servo', waitForConfirmation: false });
+    assert.equal(res.ok, true);
+    assert.equal(res.verified, false, 'Mode servo tidak boleh verified: true hanya dari gerak motor');
+    assert.equal(res.sensorVerified, false);
+    assert.equal(res.statusCategory, 'completed_unverified');
   });
 
 });

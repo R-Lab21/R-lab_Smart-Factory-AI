@@ -1651,26 +1651,11 @@
         const unsubscribe = this.addListener((ev) => {
           if (!ev) return;
           // 1. Konfirmasi dari telemetri sensor fisik bin warna (merah, kuning, biru)
-          // PENTING: Baik mode servo maupun mode arm, bukti fisik objek telah tersortir HANYA berasal dari sensor warna di bin (merah, kuning, biru), BUKAN sensor arm!
+          // PENTING: Baik mode servo maupun mode arm, bukti fisik objek telah tersortir HANYA berasal dari sensor warna di bin (merah, kuning, biru), BUKAN sensor arm dan BUKAN sekadar gerakan aktuator flap/servo!
           if (ev.type === 'sensor_telemetry') {
             if ((ev.sensor === color || ev.channel === color.toUpperCase() || ev.sensorState?.sensors?.[color]) && ev.detected && ['merah', 'kuning', 'biru'].includes(color)) {
               isPhysicallyVerified = true;
               completionDetail = `Sensor bin ${color.toUpperCase()} terdeteksi`;
-            }
-          }
-          // 2. Konfirmasi mode servo (flap) jika sinyal selesai aktuator diterima
-          if (modeStr !== 'arm') {
-            if (ev.type === 'sort_completed') {
-              if (!ev.color || ev.color === color) {
-                isPhysicallyVerified = true;
-                completionDetail = ev.stage || 'Sortir servo selesai';
-              }
-            } else if (ev.stage && (
-              (ev.stage.includes(color) && (ev.stage.includes('sort_servo_') || ev.stage.includes('done'))) ||
-              ev.stage.includes('SERVO_DONE')
-            )) {
-              isPhysicallyVerified = true;
-              completionDetail = ev.stage || 'Sortir servo selesai';
             }
           }
         });
