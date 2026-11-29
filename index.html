@@ -1259,6 +1259,9 @@ html.dark .icon-btn:hover{background:rgba(198,154,69,.12);}
                 <div class="flex items-center gap-2">
                   <h3 class="font-bold text-sm t-main" id="tm-active-project-name">Proyek Klasifikasi</h3>
                   <span class="pill gray text-[9px] uppercase font-bold">Image Classifier</span>
+                  <span id="tm-cam-indicator" class="pill gray text-[9px] uppercase font-bold flex items-center gap-1">
+                    <i class="fas fa-video"></i><span>Kamera: Live</span>
+                  </span>
                 </div>
                 <p class="text-[11px] t-muted mt-0.5">Kumpulkan gambar per kelas objek sortir melalui webcam atau upload berkas.</p>
               </div>
@@ -2317,6 +2320,7 @@ html.dark .icon-btn:hover{background:rgba(198,154,69,.12);}
     lang: 'id', theme: 'light', barPos: 'left', aiReady: false,
     fps: 0, _frameCount: 0, _fpsTimer: 0, lastDetection: null
   };
+  window.state = state;
 
   const $ = (id) => document.getElementById(id);
 
@@ -3314,6 +3318,7 @@ html.dark .icon-btn:hover{background:rgba(198,154,69,.12);}
     state.tmLoopGen = (state.tmLoopGen || 0) + 1; // hentikan loop lama
     try { if (webcam) webcam.stop(); } catch (e) {}
     webcam = null;
+    window.webcam = null;
   }
 
   /* CDN cadangan: kalau jsdelivr diblokir, coba unpkg / versi pin */
@@ -3377,12 +3382,14 @@ html.dark .icon-btn:hover{background:rgba(198,154,69,.12);}
       maxPredictions = model.getTotalClasses();
       if (!maxPredictions) throw new Error("Model termuat tapi tidak ada kelas. Latih dulu modelnya di Teachable Machine.");
       webcam = new tmImage.Webcam(220, 220, true);
+      window.webcam = webcam;
       try {
         await webcam.setup();
       } catch (e) {
         throw new Error("Kamera tidak bisa dibuka (izin ditolak / dipakai aplikasi lain). Izinkan akses kamera lalu coba lagi.");
       }
       await webcam.play();
+      window.webcam = webcam;
       const myGen = state.tmLoopGen || 0;
       window.requestAnimationFrame(() => tmLoop(myGen));
 
@@ -3436,6 +3443,7 @@ html.dark .icon-btn:hover{background:rgba(198,154,69,.12);}
 
   window.stopCamera = () => {
     stopOldTM();
+    window.webcam = null;
     state.aiReady = false;
     state.isPaused = false;
     state.fps = 0;

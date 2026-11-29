@@ -235,4 +235,27 @@ test('VERNOVA — AI Model Studio & Model Registry (Phase 2 & 3)', async (t) => 
     assert.equal(tmCode.includes('CMD:SERVO'), false);
     assert.equal(tmCode.includes('CMD:ARM'), false);
   });
+
+  await t.test('11. Resolusi Kamera AI Studio: Deteksi Kamera Dashboard & Fallback', () => {
+    const { AIStudioUI } = require('../assets/js/ai-studio-ui.js');
+    const ui = new AIStudioUI();
+
+    // Skenario A: Tidak ada kamera aktif sama sekali
+    global.window = {};
+    global.document = { querySelector: () => null, getElementById: () => null };
+    assert.equal(ui.getActiveCameraCanvas(), null);
+
+    // Skenario B: window.webcam aktif (Teachable Machine Webcam)
+    const mockCanvas = { width: 220, height: 220, toDataURL: () => 'data:image/jpeg;base64,mock' };
+    global.window.webcam = { canvas: mockCanvas };
+    assert.equal(ui.getActiveCameraCanvas(), mockCanvas);
+
+    // Skenario C: window.webcam null tapi canvas rendering di #webcam-container aktif
+    global.window.webcam = null;
+    global.document.querySelector = (sel) => {
+      if (sel === '#webcam-container canvas') return mockCanvas;
+      return null;
+    };
+    assert.equal(ui.getActiveCameraCanvas(), mockCanvas);
+  });
 });

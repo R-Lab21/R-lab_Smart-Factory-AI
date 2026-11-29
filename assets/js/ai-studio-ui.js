@@ -125,6 +125,18 @@
         projNameEl.textContent = `${proj.name} (${proj.version})`;
       }
 
+      const camInd = document.getElementById('tm-cam-indicator');
+      if (camInd) {
+        const hasCam = this.getActiveCameraCanvas() !== null;
+        if (hasCam) {
+          camInd.className = 'pill green text-[9px] uppercase font-bold flex items-center gap-1';
+          camInd.innerHTML = '<i class="fas fa-video"></i><span>Kamera: Live</span>';
+        } else {
+          camInd.className = 'pill gray text-[9px] uppercase font-bold flex items-center gap-1';
+          camInd.innerHTML = '<i class="fas fa-video-slash"></i><span>Kamera: Standby</span>';
+        }
+      }
+
       const val = window.tmStudio.datasetManager.validateDataset();
       if (valAlertEl) {
         if (!val.valid) {
@@ -207,18 +219,69 @@
       window.tmStudio.datasetManager.removeSample(sampleId);
     }
 
+    getActiveCameraCanvas() {
+      // 1. Cek window.webcam dari Teachable Machine image
+      if (typeof window !== 'undefined' && window.webcam && window.webcam.canvas) {
+        return window.webcam.canvas;
+      }
+      // 2. Query canvas aktif di dalam container webcam Dashboard / AI Vision
+      if (typeof document !== 'undefined') {
+        const containerCanvas = document.querySelector('#webcam-container canvas');
+        if (containerCanvas && (containerCanvas.width > 0 || containerCanvas.clientWidth > 0)) {
+          return containerCanvas;
+        }
+        // 3. Query video di dalam container webcam Dashboard jika berupa video stream
+        const containerVideo = document.querySelector('#webcam-container video');
+        if (containerVideo && containerVideo.videoWidth > 0 && containerVideo.videoHeight > 0) {
+          const c = document.createElement('canvas');
+          c.width = containerVideo.videoWidth;
+          c.height = containerVideo.videoHeight;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(containerVideo, 0, 0, c.width, c.height);
+          return c;
+        }
+        // 4. Video live capture YOLO jika sedang aktif
+        const yoloVid = document.getElementById('yolo-capture-video');
+        if (yoloVid && yoloVid.videoWidth > 0 && yoloVid.videoHeight > 0) {
+          const c = document.createElement('canvas');
+          c.width = yoloVid.videoWidth;
+          c.height = yoloVid.videoHeight;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(yoloVid, 0, 0, c.width, c.height);
+          return c;
+        }
+        // 5. Studio internal stream jika aktif
+        if (this.studioVideo && this.studioVideo.videoWidth > 0) {
+          const c = document.createElement('canvas');
+          c.width = this.studioVideo.videoWidth;
+          c.height = this.studioVideo.videoHeight;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(this.studioVideo, 0, 0, c.width, c.height);
+          return c;
+        }
+      }
+      return null;
+    }
+
     captureWebcamSample(classId) {
-      const webcam = window.webcam;
-      if (!webcam || !webcam.canvas) {
-        if (typeof showToast === 'function') showToast('Kamera produksi belum aktif. Buka halaman Dashboard dan nyalakan kamera terlebih dahulu!');
+      const canvas = this.getActiveCameraCanvas();
+      if (!canvas) {
+        if (typeof showToast === 'function') {
+          showToast('Kamera belum aktif. Buka halaman Dashboard dan nyalakan AI Vision / Kamera terlebih dahulu!');
+        }
         return;
       }
       try {
-        const dataUrl = webcam.canvas.toDataURL('image/jpeg', 0.85);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
         window.tmStudio.datasetManager.addSample(classId, dataUrl);
-        if (typeof showToast === 'function') showToast('Foto sampel berhasil ditambahkan ke dataset!');
+        if (typeof showToast === 'function') {
+          showToast('Foto sampel berhasil diambil dari kamera!');
+        }
       } catch (e) {
         console.warn('Capture sample error:', e);
+        if (typeof showToast === 'function') {
+          showToast('Gagal mengambil foto: ' + (e.message || e));
+        }
       }
     }
 
@@ -428,5 +491,9 @@
     }
   }
 
-  root.aiStudioUI = new AIStudioUI();
-})(typeof window !== 'undefined' ? window : this);
+  const uiInstance = new AIStudioUI();
+  root.aiStudioUI = uiInstance;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { AIStudioUI, aiStudioUI: uiInstance };
+  }
+})(typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : this));
